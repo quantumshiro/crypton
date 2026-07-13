@@ -55,13 +55,11 @@ pub fn Product(comptime A: type, comptime B: type) type {
 }
 
 pub fn Morphism(
-    comptime label: []const u8,
     comptime Source_: type,
     comptime Target_: type,
     comptime map_fn: fn (Source_) Target_,
 ) type {
     return struct {
-        pub const name = label;
         pub const Source = Source_;
         pub const Target = Target_;
 
@@ -73,7 +71,6 @@ pub fn Morphism(
 
 pub fn Identity(comptime Object: type) type {
     return struct {
-        pub const name = "identity";
         pub const Source = Object;
         pub const Target = Object;
 
@@ -94,7 +91,6 @@ pub fn Compose(comptime G: type, comptime F: type) type {
     }
 
     return struct {
-        pub const name = "composition";
         pub const Source = F.Source;
         pub const Target = G.Target;
 
@@ -112,7 +108,6 @@ pub fn Pair(comptime F: type, comptime G: type) type {
     }
 
     return struct {
-        pub const name = "pairing";
         pub const Source = F.Source;
         pub const Target = Product(F.Target, G.Target);
 
@@ -127,7 +122,6 @@ pub fn Pair(comptime F: type, comptime G: type) type {
 
 pub fn First(comptime A: type, comptime B: type) type {
     return struct {
-        pub const name = "pi_1";
         pub const Source = Product(A, B);
         pub const Target = A;
 
@@ -139,7 +133,6 @@ pub fn First(comptime A: type, comptime B: type) type {
 
 pub fn Second(comptime A: type, comptime B: type) type {
     return struct {
-        pub const name = "pi_2";
         pub const Source = Product(A, B);
         pub const Target = B;
 
@@ -185,45 +178,38 @@ fn multiplyMap(input: ReducedPair) Reduced {
 }
 
 pub const Zero = Morphism(
-    "additive identity",
     Terminal,
     Reduced,
     zeroMap,
 );
 
 pub const MultiplicativeIdentity = Morphism(
-    "multiplicative identity",
     Terminal,
     Reduced,
     multiplicativeIdentityMap,
 );
 
 pub const RawAdd = Morphism(
-    "raw limb addition",
     ReducedPair,
     Loose,
     rawAddMap,
 );
 
 pub const ReduceLoose = Morphism(
-    "loose reduction",
     Loose,
     Reduced,
     reduceLooseMap,
 );
 
-/// add = ReduceLoose o RawAdd : F x F -> F
 pub const Add = Compose(ReduceLoose, RawAdd);
 
 pub const Negate = Morphism(
-    "additive inverse",
     Reduced,
     Reduced,
     negateMap,
 );
 
 pub const Multiply = Morphism(
-    "multiplication",
     ReducedPair,
     Reduced,
     multiplyMap,
@@ -428,7 +414,6 @@ comptime {
         @compileError("RawAdd output exceeds the Loose limb contract");
     }
 
-    // The largest field-element product must fit in u512.
     const max_field_value: comptime_int =
         (@as(comptime_int, 1) << 255) - 1;
     const max_product = max_field_value * max_field_value;
@@ -436,7 +421,6 @@ comptime {
         @compileError("u512 is too small for an Fp25519 product");
     }
 
-    // Signature checks for the internal ring object.
     if (Zero.Source != Terminal or Zero.Target != Reduced) {
         @compileError("zero must have type 1 -> F");
     }
@@ -494,16 +478,13 @@ test "categorical additive structure" {
     const b = asReduced(fromInteger(987654321));
     const c = asReduced(fromInteger(42424242));
 
-    // Identity and inverse.
     try std.testing.expect(eql(add(a, zero()), a));
     try std.testing.expect(eql(add(zero(), a), a));
     try std.testing.expect(eql(add(a, neg(a)), zero()));
 
-    // Commutativity and associativity.
     try std.testing.expect(eql(add(a, b), add(b, a)));
     try std.testing.expect(eql(add(add(a, b), c), add(a, add(b, c))));
 
-    // Derived subtraction.
     try std.testing.expect(eql(sub(a, a), zero()));
     try std.testing.expect(eql(sub(a, b), add(a, neg(b))));
 }
@@ -519,10 +500,8 @@ test "categorical multiplicative structure" {
     try std.testing.expect(eql(mul(a, b), mul(b, a)));
     try std.testing.expect(eql(mul(mul(a, b), c), mul(a, mul(b, c))));
 
-    // square = mul o diagonal.
     try std.testing.expect(eql(square(a), mul(a, a)));
 
-    // Distributivity.
     try std.testing.expect(
         eql(mul(a, add(b, c)), add(mul(a, b), mul(a, c))),
     );
