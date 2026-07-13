@@ -1,0 +1,90 @@
+const std = @import("std");
+
+pub const modulus: u256 = (@as(u256, 1) << 255) - 19;
+const modulus_wide: u512 = @as(u512, modulus);
+
+const limb_count: usize = 5;
+const limb_bits: usize = 51;
+const limb_mask: u64 = (@as(u64, 1) << limb_bits) - 1;
+
+pub const Representation = enum {
+    loose,
+    reduced,
+    canonical,
+};
+
+pub fn Element(comptime repr: Representation) type {
+    return struct {
+        const Self = @This();
+
+        limbs: [10]i64,
+
+        pub const reprentation = repr;
+
+        pub fn zero() Self {
+            return .{
+                .limbs = [_]i64{0} ** 10,
+            };
+        }
+
+        pub fn assertValid(self: Self) void {
+            switch (reprentation) {
+                .loose => {
+                    for (self.limbs) |limb| {
+                        std.debug.assert(limb <= limb_mask);
+                    }
+                },
+                .reduced => {},
+                .canonical => {},
+            }
+        }
+    };
+}
+
+pub const Loose = Element(.loose);
+pub const Reduced = Element(.reduced);
+pub const Canonical = Element(.canonical);
+
+pub fn zero() Reduced {
+    return Reduced.zero();
+}
+
+pub fn succ(x: Reduced) Reduced {
+    return fromWideReduced(toWide(x) + 1);
+}
+
+fn toWide(x: anytype) u512 {
+    const T = @TypeOf(x);
+    comptime {
+        if (!@hasDecl(T, "repr")) {
+            @compileError("p25519.toWide expects an Element representation");
+        }
+    }
+
+    var value: u512 = 0;
+    inline for (0..limb_count) |i| {
+        value += @as(u512, x.limbs[i]) << (limb_bits * i);
+    }
+
+    return value;
+}
+
+fn fromWideReduced(value: u512) Reduced {
+    return .{ .limbs = fromWideCanonical(value).limbs };
+}
+
+fn fromWideCanonical(value: u512) Canonical {
+    var x: u256 = @intCast(value % modulus_wide);
+    var limbs: [limb_count]i64 = undefined;
+
+    inline for (0..limb_count) |i| {
+        limbs[i] = @intCast(x & limb_mask);
+        x >>= limb_bits;
+    }
+
+    const out = Canonical{
+        .limbs = limbs,
+    };
+
+    return out.assert();
+}
