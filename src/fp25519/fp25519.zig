@@ -31,11 +31,14 @@ pub fn Element(comptime repr: Representation) type {
             switch (reprentation) {
                 .loose => {
                     for (self.limbs) |limb| {
+                        std.debug.assert(limb <= (@as(u64, 1) << 52));
+                    }
+                },
+                .reduced, .canonical => {
+                    for (self.limbs) |limb| {
                         std.debug.assert(limb <= limb_mask);
                     }
                 },
-                .reduced => {},
-                .canonical => {},
             }
         }
     };
@@ -89,6 +92,27 @@ fn fromWideCanonical(value: u512) Canonical {
     return out.assertValid();
 }
 
+pub fn isZero(x: Reduced) bool {
+    return eql(x, zero());
+}
+
+fn normalize(x: Reduced) Reduced {
+    const xx = fromWideCanonical(toWide(x));
+    return fromWideReduced(toWide(xx) % modulus_wide);
+}
+
+pub fn eql(x: Reduced, y: Reduced) bool {
+    const xx = normalize(x);
+    const yy = normalize(y);
+
+    var diff: u64 = 0;
+    inline for (0..limb_count) |i| {
+        diff |= xx.limbs[i] ^ yy.limbs[i];
+    }
+
+    return diff == 0;
+}
+
 pub fn add(x: Reduced, y: Reduced) Loose {
     var out: Loose = undefined;
     inline for (0..limb_count) |i| {
@@ -101,4 +125,10 @@ pub fn add(x: Reduced, y: Reduced) Loose {
 
 pub fn sub(x: Reduced, y: Reduced) Reduced {
     return fromWideCanonical(toWide(x) + modulus_wide - toWide(y));
+}
+
+pub fn neg(x: Reduced) Reduced {
+    if (isZero(x)) return zero();
+
+    return fromWideReduced(modulus_wide - toWide(x));
 }
