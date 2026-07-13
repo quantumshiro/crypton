@@ -1,18 +1,25 @@
-//! By convention, root.zig is the root source file when making a package.
-const std = @import("std");
-const Io = std.Io;
+pub const Representation = enum {
+    loose,
+    reduced,
+    canonical,
+};
 
-/// This is a documentation comment to explain the `printAnotherMessage` function below.
-///
-/// Accepting an `Io.Writer` instance is a handy way to write reusable code.
-pub fn printAnotherMessage(writer: *Io.Writer) Io.Writer.Error!void {
-    try writer.print("Run `zig build test` to run the tests.\n", .{});
+pub fn Element(comptime repr: Representation) type {
+    return struct {
+        const Self = @This();
+
+        limbs: [10]i64,
+
+        pub const reprentation = repr;
+
+        pub fn zero() Self {
+            return .{
+                .limbs = [_]i64{0} ** 10,
+            };
+        }
+    };
 }
 
-pub fn add(a: i32, b: i32) i32 {
-    return a + b;
-}
-
-test "basic add functionality" {
-    try std.testing.expect(add(3, 7) == 10);
-}
+pub const Loose = Element(.loose);
+pub const Reduced = Element(.reduced);
+pub const Canonical = Element(.canonical);
